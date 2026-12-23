@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<title>Protected preview</title>
+<script>
+// Pages under b/ exist only once unlocked; send visitors to the unlock page of this site.
+var parts = location.pathname.split('/').filter(Boolean);
+location.replace('/' + (parts[0] ? parts[0] + '/' : ''));
+</script>

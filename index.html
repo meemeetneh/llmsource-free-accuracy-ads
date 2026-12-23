@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Protected preview</title>
+<style>
+:root{--bg:#282828;--card:#323232;--ink:#FEFEFE;--muted:#A8A8A8;--line:#4A4A4A;--accent:#C8FA32;--err:#FF8A7A}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;padding:16px}
+form{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:20px;font-weight:600}
+p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+label{font-size:13px;color:var(--muted)}
+input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+button{font:inherit;font-weight:600;font-size:15px;color:#1A1A1A;background:var(--accent);border:0;border-radius:10px;padding:12px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+#msg{min-height:20px;font-size:13px;color:var(--err)}
+</style>
+</head>
+<body>
+<form id="f" autocomplete="off">
+  <h1>Protected preview</h1>
+  <p>Enter the password to open this page.</p>
+  <label for="pw">Password</label>
+  <input id="pw" type="password" required autofocus>
+  <button id="go" type="submit">Open</button>
+  <div id="msg" role="status" aria-live="polite"></div>
+</form>
+<script>
+const DB = 'llms-free-accuracy-ads', ST = 'k';
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const put = async (v) => { const d = await idb(); await new Promise((res, rej) => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).put(v, 'key'); t.oncomplete = res; t.onerror = () => rej(t.error); }); };
+const get = async () => { const d = await idb(); return new Promise((res) => { const g = d.transaction(ST).objectStore(ST).get('key'); g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); }); };
+const ub = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const msg = (t) => { document.getElementById('msg').textContent = t; };
+async function check(key, K) { const c = ub(K.check); try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: c.slice(0, 12) }, key, c.slice(12)); return true; } catch (e) { return false; } }
+async function open() {
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  if (reg.active) reg.active.postMessage('reset');
+  location.href = 'b/index.html';
+}
+(async () => {
+  if (!('serviceWorker' in navigator) || !crypto.subtle) { msg('This browser cannot open this page. Try the latest Chrome, Edge, Safari or Firefox.'); return; }
+  const K = await (await fetch('k.json', { cache: 'no-store' })).json();
+  const saved = await get().catch(() => null);
+  if (saved && await check(saved, K)) return open();
+  document.getElementById('f').onsubmit = async (e) => {
+    e.preventDefault(); const b = document.getElementById('go'); b.disabled = true; msg('');
+    try {
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(document.getElementById('pw').value), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: ub(K.salt), iterations: K.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      if (!await check(key, K)) { msg('Wrong password.'); b.disabled = false; return; }
+      await put(key); await open();
+    } catch (err) { msg('Could not open the page. Please try again.'); b.disabled = false; }
+  };
+})();
+</script>
+</body>
+</html>
