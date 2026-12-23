@@ -26,7 +26,7 @@ button:disabled{opacity:.6;cursor:wait}
   <p>Enter the password to open this page.</p>
   <label for="pw">Password</label>
   <input id="pw" type="password" required autofocus>
-  <button id="go" type="submit">Open</button>
+  <button id="go" type="submit" disabled>Open</button>
   <div id="msg" role="status" aria-live="polite"></div>
 </form>
 <script>
@@ -57,7 +57,8 @@ async function open() {
       await put(key); await open();
     } catch (err) { msg('Could not open the page. Please try again.'); b.disabled = false; }
   };
-})();
+  document.getElementById('go').disabled = false;
+})().catch(() => msg('Could not load the page. Please refresh.'));
 </script>
 </body>
 </html>
